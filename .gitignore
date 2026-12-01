@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+runs/
+models/
+.pytest_cache/
+
+# Planning notes (local only)
+context.md
+docs/
+reports/
+research_notes/
+
+# Generated test PDFs
+data/

@@ -1,0 +1,27 @@
+[project]
+name = "amber-ups"
+version = "0.1.0"
+description = "Private UPS procurement specialists (compliance, bid leveling) as an MCP server"
+readme = "README.md"
+authors = [
+    { name = "MShreyash09", email = "shreyashmandlapure09@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "mcp>=2.3.0",
+    "pydantic>=2.14.4",
+    "pypdf>=7.2.0",
+]
+
+[project.scripts]
+amber-ups-mcp = "amber_ups.mcp_server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.9.0",
+    "pytest>=9.2.0",
+]

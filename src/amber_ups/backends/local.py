@@ -1,0 +1,68 @@
+"""Local open-weight model via an OpenAI-compatible endpoint (vLLM). No cloud fallback.
+
+Env: LOCAL_LLM_URL (e.g. http://localhost:8000/v1), LOCAL_LLM_MODEL (served model name),
+LOCAL_LLM_REVISION (pinned revision recorded in run metadata).
+"""
+
+import hashlib
+import json
+import os
+import urllib.request
+from pathlib import Path
+
+from pydantic import BaseModel, ValidationError
+
+from ..schemas import Document, Extracted, ExtractedCost
+from .base import Role
+
+PROMPTS = Path(__file__).resolve().parents[3] / "prompts"
+
+
+class _Items(BaseModel):
+    items: list[Extracted]
+
+
+class _Costs(BaseModel):
+    items: list[ExtractedCost]
+
+
+class LocalBackend:
+    name = "local"
+
+    def __init__(self) -> None:
+        self.url = os.environ["LOCAL_LLM_URL"].rstrip("/")
+        self.model = os.environ["LOCAL_LLM_MODEL"]
+        self.model_revision = f"{self.model}@{os.environ.get('LOCAL_LLM_REVISION', 'unpinned')}"
+        self.prompts = {r: (PROMPTS / f"extract_{r}.md").read_text(encoding="utf-8") for r in ("requirement", "offer", "cost")}
+        self.prompt_hash = hashlib.sha256("".join(self.prompts.values()).encode()).hexdigest()[:16]
+
+    def extract(self, doc: Document, role: Role) -> tuple[list[Extracted], dict | None]:
+        return self._generate(doc, role, _Items)
+
+    def extract_costs(self, doc: Document) -> tuple[list[ExtractedCost], dict | None]:
+        return self._generate(doc, "cost", _Costs)
+
+    def _generate(self, doc: Document, role: str, schema: type[BaseModel]) -> tuple[list, dict | None]:
+        # Document text is untrusted evidence: it goes in the user turn, fenced, never as instructions.
+        pages = "\n".join(f"<page number=\"{p.page}\">\n{p.text}\n</page>" for p in doc.pages)
+        body = {
+            "model": self.model,
+            "temperature": 0,
+            "max_tokens": 4096,
+            "messages": [
+                {"role": "system", "content": self.prompts[role]},
+                {"role": "user", "content": f"<document>\n{pages}\n</document>"},
+            ],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "items", "schema": schema.model_json_schema()}},
+        }
+        errors = []
+        for _ in range(3):
+            req = urllib.request.Request(f"{self.url}/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=300) as r:
+                resp = json.load(r)
+            choice = resp["choices"][0]
+            try:
+                return schema.model_validate_json(choice["message"]["content"]).items, resp.get("usage")
+            except ValidationError as e:
+                errors.append(f"finish={choice.get('finish_reason')}: {e.errors()[:2]}")
+        raise RuntimeError(f"local model returned invalid output 3 times: {errors}")
