@@ -45,6 +45,22 @@ def test_changed_exclusion_flips_only_that_finding(tmp_path):
 DOC = Document(document_id="d1", filename="x.pdf", pages=[Page(page=1, text="Rated power: 100 kW"), Page(page=2, text="Other")])
 
 
+def test_voltage_in_option_list_is_not_a_selected_setting(tmp_path):
+    from amber_ups.backends.heuristic import HeuristicBackend
+    from amber_ups.schemas import Extracted
+
+    class FirstOption(HeuristicBackend):
+        def extract(self, doc, role):
+            items, usage = super().extract(doc, role)
+            if doc.filename.startswith("datasheet"):
+                items.append(Extracted(field="voltage", value="380", unit="V", page=1, quote="380/400"))
+            return items, usage
+
+    p = make(tmp_path)
+    result = check_compliance(p["specification"], p["bid"], [p["datasheet"]], FirstOption())
+    assert by_item(result)["voltage", None].status == "complies"
+
+
 def test_supporting_sheet_cannot_commit_bidder_to_scope_or_delivery(tmp_path):
     p = make(tmp_path)
     write_pdf(p["bid"], [["Battery cabinets are excluded."]])

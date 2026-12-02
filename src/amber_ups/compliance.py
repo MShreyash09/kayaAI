@@ -1,5 +1,6 @@
 """check_compliance: specification + bid (+ supporting docs) -> cited findings."""
 
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -9,6 +10,14 @@ from . import evidence, rules
 from .backends.base import Backend, get_backend
 from .documents import load_pdf
 from .schemas import ComplianceResult, Extracted, Finding, OfferFact, Requirement, Run, SourceRef
+
+
+VOLTAGE_OPTIONS = re.compile(r"\b\d{2,4}(?:\s*V(?:AC)?\b)?(?:\s*(?:/|[-–]|\bor\b)\s*\d{2,4}(?:\s*V(?:AC)?\b)?)+", re.I)
+
+
+def _only_voltage_option(line: str, value: str) -> bool:
+    number = re.compile(rf"(?<!\d){re.escape(value)}(?!\d)")
+    return bool(number.search(line) and not number.search(VOLTAGE_OPTIONS.sub("", line)))
 
 
 def _ref(doc_id: str, it: Extracted, docs) -> SourceRef:
@@ -53,6 +62,12 @@ def check_compliance(spec: Path, bid: Path, supporting: list[Path] = (), backend
             if d is not bid_doc and it.field in ("scope", "delivery_weeks"):
                 continue
             ref = _ref(d.document_id, it, docs)
+            if ref.verified and it.field == "voltage":
+                # A shortened quote can hide the surrounding list of configurable voltages.
+                lines = [line for line in d.pages[it.page - 1].text.splitlines()
+                         if it.quote.casefold().strip() in line.casefold()]
+                if all(_only_voltage_option(line, it.value) for line in lines or [it.quote]):
+                    continue
             if ref.verified:
                 facts.append(OfferFact(field=it.field, item=it.item, value=it.value, unit=it.unit, sources=[ref]))
             else:

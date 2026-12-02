@@ -13,4 +13,8 @@ Return JSON {"items": [...]}. One item per priced line and one per stated bid to
 - page: the number attribute of the <page> it came from.
 - quote: the line copied VERBATIM from that page, containing the price and quantity.
 
+quantity and unit_price are numeric strings. Keep currency codes, units, "x" and tax wording in their own fields or the quote. Classify scope_id by the service being purchased even when that service is optional.
+
+Example for a line on page 2: {"kind":"line","scope_id":"installation","quantity":"2","unit_price":"750","currency":"USD","tax_basis":"excl_tax","optional":true,"page":2,"quote":"Optional installation: 2 x USD 750 excl. tax"}
+
 If an item has no price, omit it. Do not guess.

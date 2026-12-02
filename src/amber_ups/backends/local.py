@@ -10,7 +10,7 @@ import os
 import urllib.request
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from ..schemas import Document, Extracted, ExtractedCost
 from .base import Role
@@ -22,8 +22,13 @@ class _Items(BaseModel):
     items: list[Extracted]
 
 
+class _ModelCost(ExtractedCost):
+    quantity: str = Field(default="1", pattern=r"^\d+(?:\.\d+)?$")
+    unit_price: str = Field(pattern=r"^\d+(?:,\d+)*(?:\.\d+)?$")
+
+
 class _Costs(BaseModel):
-    items: list[ExtractedCost]
+    items: list[_ModelCost]
 
 
 class LocalBackend:
@@ -77,4 +82,6 @@ class LocalBackend:
                 return schema.model_validate_json(choice["message"]["content"]).items, resp.get("usage")
             except ValidationError as e:
                 errors.append(f"finish={choice.get('finish_reason')}: {e.errors()[:2]}")
+                problems = [{"field": err["loc"], "problem": err["msg"]} for err in e.errors()[:5]]
+                body["messages"].append({"role": "user", "content": "Return the full corrected JSON. Validation errors: " + json.dumps(problems)})
         raise RuntimeError(f"local model returned invalid output 3 times: {errors}")

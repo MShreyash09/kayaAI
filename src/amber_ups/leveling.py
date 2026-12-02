@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import evidence
 from .backends.base import Backend, get_backend
+from .backends.heuristic import SCOPE_ITEMS
 from .documents import load_pdf
 from .schemas import (BidComparison, ComplianceResult, CostLine, Document, ExtractedCost, LevelingResult, Run,
                       SourceRef)
@@ -71,6 +72,12 @@ def _compare_bid(doc: Document, comp: ComplianceResult, raw: list[ExtractedCost]
         if c.kind == "total":
             totals.append(c)
             continue
+        # An unambiguous optional line label identifies both the service and its pricing status.
+        label, sep, _ = c.quote.partition(":")
+        if sep and re.fullmatch(r"optional\s+[\w -]+", label.strip(), re.I):
+            scopes = [scope for scope, pattern in SCOPE_ITEMS.items() if pattern.search(label)]
+            if len(scopes) == 1:
+                c = c.model_copy(update={"scope_id": scopes[0], "optional": True})
         lines.append(CostLine(scope_id=c.scope_id, quantity=c.quantity, unit_price=str(price), amount=str(qty * price),
                               currency=c.currency.upper(), tax_basis=c.tax_basis,
                               inclusion_status="optional" if c.optional else "included", evidence=ref))

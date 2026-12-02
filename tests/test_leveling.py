@@ -118,3 +118,28 @@ def test_quantity_must_match_the_line(line):
     cost = ExtractedCost(scope_id="batteries", quantity="2", unit_price="600,000", currency="INR", page=1, quote=line)
     assert _verify_cost(cost, doc).verified
     assert not _verify_cost(cost.model_copy(update={"quantity": "1"}), doc).verified
+
+
+def test_explicit_option_label_resolves_model_scope(tmp_path):
+    class MisclassifiedOption(HeuristicBackend):
+        def extract_costs(self, doc):
+            items, usage = super().extract_costs(doc)
+            return [i.model_copy(update={"scope_id": "other", "optional": False}) if i.optional else i
+                    for i in items], usage
+
+    spec, bids = packet(tmp_path)
+    comparison = level_bids(spec, bids[2:], MisclassifiedOption()).comparisons[0]
+    assert comparison.comparable_total == "5260000"
+    assert comparison.eligibility == "conditional"
+
+
+def test_model_price_fields_require_numeric_strings():
+    from pydantic import ValidationError
+    from amber_ups.backends.local import _Costs
+
+    line = dict(scope_id="installation", unit_price="1,250.50", quantity="2",
+                currency="USD", page=1, quote="Installation: 2 x USD 1,250.50")
+    assert _Costs.model_validate({"items": [line]}).items[0].quantity == "2"
+    for invalid in [{"unit_price": "USD 1,250.50"}, {"quantity": "2 x"}]:
+        with pytest.raises(ValidationError):
+            _Costs.model_validate({"items": [line | invalid]})
