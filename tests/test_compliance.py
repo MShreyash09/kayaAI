@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from make_dev_packet import make  # noqa: E402
+from make_dev_packet import make, write_pdf  # noqa: E402
 
 from amber_ups import evidence, rules  # noqa: E402
 from amber_ups.compliance import check_compliance  # noqa: E402
@@ -43,6 +43,17 @@ def test_changed_exclusion_flips_only_that_finding(tmp_path):
 
 
 DOC = Document(document_id="d1", filename="x.pdf", pages=[Page(page=1, text="Rated power: 100 kW"), Page(page=2, text="Other")])
+
+
+def test_supporting_sheet_cannot_commit_bidder_to_scope_or_delivery(tmp_path):
+    p = make(tmp_path)
+    write_pdf(p["bid"], [["Battery cabinets are excluded."]])
+    write_pdf(p["datasheet"], [["Included Battery Modules 0", "Usually ships within 2 weeks",
+                                "Rated output: 100 kW"]])
+    findings = by_item(check_compliance(p["specification"], p["bid"], [p["datasheet"]]))
+    assert findings["scope", "batteries"].status == "deviates"
+    assert findings["delivery_weeks", None].status == "missing"
+    assert findings["rated_power", None].status == "complies"
 
 
 @pytest.mark.parametrize("ref,value,problem", [

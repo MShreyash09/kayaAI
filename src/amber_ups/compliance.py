@@ -49,6 +49,9 @@ def check_compliance(spec: Path, bid: Path, supporting: list[Path] = (), backend
         raw, u = backend.extract(d, "offer")
         usage.append(u)
         for it in raw:
+            # Supporting data sheets describe equipment. Only the bid commits to supply and delivery.
+            if d is not bid_doc and it.field in ("scope", "delivery_weeks"):
+                continue
             ref = _ref(d.document_id, it, docs)
             if ref.verified:
                 facts.append(OfferFact(field=it.field, item=it.item, value=it.value, unit=it.unit, sources=[ref]))

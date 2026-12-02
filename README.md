@@ -2,7 +2,13 @@
 
 Student division, Track 03 of the Kaya Grand Challenge. Two connected specialists check UPS specification compliance and compare bids on a common scope. The intended deployment runs inside the customer's environment without external AI API dependencies.
 
-**Status (Dec 1):** the day-one skeleton works on a laptop: `check_compliance` and `level_bids` over MCP, cited findings, deterministic rules, and a regex `heuristic` backend. The `local` (vLLM) backend is written but **not yet run against a model**. No GPU has been provisioned and no benchmark results are claimed. All test documents are synthetic.
+**Status (Dec 2):** both MCP tools work with the offline regex backend. A development case pairs a genuine manufacturer sheet with two fictional offers. The local-model run and held-out benchmark are pending.
+
+## Manufacturer-sheet development case
+
+Run `uv run python scripts/make_manufacturer_packet.py` to create the fictional tender and both offers. Save the [Schneider Electric GVSUPS100KHS sheet hosted by Wallco](https://www.wallcoinc.com/v/vspfiles/files/PDF/Galaxy%20VS_GVSUPS100KHS.pdf) as `data/dev/packet02/GVSUPS100KHS.pdf`. The local test used the September 19, 2023 sheet retrieved December 2, 2026, SHA-256 `231581635ba4e469caebbb3dfc1ccea253dbc7e753e8aa0512941434237c5c0c`. The repository distributes only the generator for the fictional documents.
+
+Call `check_compliance` with `dev/packet02/specification.pdf`, either bid in that folder, and the sheet as a supporting document. Expected findings for both offers are matching identity, sufficient rated power and missing delivery commitment. Battery scope deviates for `bid.pdf` and complies for `bid_revised.pdf`. Supporting sheets can establish equipment characteristics. Commercial scope and delivery commitments must come from the bid.
 
 ## Run
 
@@ -23,6 +29,7 @@ Known limits: one price per line in the form `label: qty x CUR price excl./incl.
 |---|---|
 | `heuristic` (default) | Line-based regex. Offline, no model. One line = one fact; misses wrapped sentences. |
 | `local` | OpenAI-compatible endpoint (vLLM). Needs `LOCAL_LLM_URL`, `LOCAL_LLM_MODEL`, `LOCAL_LLM_REVISION`. No cloud fallback. Prompts in `prompts/`. |
+| `cloud` | Opt-in testing via an OpenAI-compatible Chat Completions endpoint with JSON Schema support. Set `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` in the git-ignored `.env`, then launch with `uv run --env-file .env amber-ups-mcp`. This sends extracted document text to the configured provider. |
 
 Every quote a backend returns is checked against the cited page; numeric/identity values must appear in the quote. Failed citations are dropped (offer) or force human review (requirement).
 

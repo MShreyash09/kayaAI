@@ -29,10 +29,20 @@ class _Costs(BaseModel):
 class LocalBackend:
     name = "local"
 
-    def __init__(self) -> None:
-        self.url = os.environ["LOCAL_LLM_URL"].rstrip("/")
-        self.model = os.environ["LOCAL_LLM_MODEL"]
-        self.model_revision = f"{self.model}@{os.environ.get('LOCAL_LLM_REVISION', 'unpinned')}"
+    def __init__(self, *, cloud: bool = False) -> None:
+        self.api_key = None
+        if cloud:
+            self.name = "cloud"
+            self.url = os.environ["LLM_BASE_URL"].rstrip("/")
+            self.model = os.environ["LLM_MODEL"]
+            self.api_key = os.environ.get("LLM_API_KEY", "").strip()
+            if not self.api_key or not self.model.strip() or not self.url.startswith("https://"):
+                raise ValueError("Cloud mode requires LLM_API_KEY, LLM_MODEL and an HTTPS LLM_BASE_URL")
+            self.model_revision = f"{self.url} / {self.model}"
+        else:
+            self.url = os.environ["LOCAL_LLM_URL"].rstrip("/")
+            self.model = os.environ["LOCAL_LLM_MODEL"]
+            self.model_revision = f"{self.model}@{os.environ.get('LOCAL_LLM_REVISION', 'unpinned')}"
         self.prompts = {r: (PROMPTS / f"extract_{r}.md").read_text(encoding="utf-8") for r in ("requirement", "offer", "cost")}
         self.prompt_hash = hashlib.sha256("".join(self.prompts.values()).encode()).hexdigest()[:16]
 
@@ -58,6 +68,8 @@ class LocalBackend:
         errors = []
         for _ in range(3):
             req = urllib.request.Request(f"{self.url}/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            if self.api_key:
+                req.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
             with urllib.request.urlopen(req, timeout=300) as r:
                 resp = json.load(r)
             choice = resp["choices"][0]

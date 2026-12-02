@@ -11,12 +11,12 @@ from fpdf import FPDF
 BANNER = "SYNTHETIC TEST DOCUMENT - fictional parties and products - not a real offer"
 
 
-def write_pdf(path: Path, pages: list[list[str]]) -> None:
+def write_pdf(path: Path, pages: list[list[str]], banner: str = BANNER) -> None:
     pdf = FPDF()
     pdf.set_font("Helvetica", size=10)
     for lines in pages:
         pdf.add_page()
-        pdf.cell(0, 6, BANNER, new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6, banner, new_x="LMARGIN", new_y="NEXT")
         for line in lines:
             pdf.cell(0, 6, line, new_x="LMARGIN", new_y="NEXT")
     path.parent.mkdir(parents=True, exist_ok=True)

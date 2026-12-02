@@ -25,8 +25,8 @@ def get_backend() -> Backend:
     if name == "heuristic":
         from .heuristic import HeuristicBackend
         return HeuristicBackend()
-    if name == "local":
+    if name in ("local", "cloud"):
         from .local import LocalBackend
-        return LocalBackend()
+        return LocalBackend(cloud=name == "cloud")
     # No silent fallback: an unknown or unavailable backend is an error.
-    raise ValueError(f"unknown MODEL_BACKEND={name!r}; expected heuristic or local")
+    raise ValueError(f"unknown MODEL_BACKEND={name!r}; expected heuristic, local or cloud")
