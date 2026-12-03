@@ -70,6 +70,15 @@ class LocalBackend:
             ],
             "response_format": {"type": "json_schema", "json_schema": {"name": "items", "schema": schema.model_json_schema()}},
         }
+        if self.url == "https://models.jarvislabs.net/v1" and self.model == "deepseek-v4.1-flash-1017":
+            # Validate locally. Provider-constrained decoding omitted requirements
+            # and appended schema keys to verbatim quotes in the development case.
+            body.pop("response_format")
+            body["chat_template_kwargs"] = {"thinking": False}
+            body["messages"][0]["content"] += (
+                "\nExtract every applicable statement across all pages. Return only a JSON object "
+                "matching this schema:\n" + json.dumps(schema.model_json_schema())
+            )
         errors = []
         for _ in range(3):
             req = urllib.request.Request(f"{self.url}/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
