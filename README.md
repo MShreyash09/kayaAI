@@ -2,7 +2,29 @@
 
 Student division, Track 03 of the Kaya Grand Challenge. Two connected specialists check UPS specification compliance and compare bids on a common scope. The intended deployment runs inside the customer's environment without external AI API dependencies.
 
-**Status (Dec 2):** both MCP tools work with the offline regex backend. A development case pairs a genuine manufacturer sheet with two fictional offers. The local-model run and held-out benchmark are pending.
+**Status (Dec 5):** both MCP tools work with the offline regex backend and with two hosted models (below). The `local` backend (self-hosted open-weight model over an OpenAI-compatible endpoint) is implemented but **has not been run**: we had no GPU or local compute for it. All model results below came from hosted APIs, not a private deployment. No held-out benchmark yet; results are on development packets only.
+
+## Results so far (development packets, hosted models)
+
+Every finding below was produced end to end: PDF text → model extraction → quote checked against the cited page → deterministic rule. Raw runs are written to `./runs/`.
+
+| Packet / bid | Expected | Regex (offline) | gpt-4o-mini (OpenRouter) | DeepSeek v4.1 flash (Jarvis Labs API) |
+|---|---|---|---|---|
+| packet02 `bid.pdf` | identity ✓, power ✓, batteries deviate, delivery missing | match | match | match |
+| packet02 `bid_revised.pdf` | same, batteries comply | match | match | match |
+| packet01 bids A/B/C (8 checks each) | A all comply; B excludes commissioning; C excludes it from the base offer and prices it as an option | – | match after voltage-option fix | not run |
+| packet01 `level_bids` A/B/C | A ₹54,50,000; B unpriced commissioning; C ₹52,60,000 | – | match, 11/11 price citations verified | not run |
+
+Early DeepSeek runs extracted only the identity requirement under provider-constrained JSON decoding; the backend now validates locally for that endpoint (`backends/local.py`). Those failed runs are kept in `runs/`.
+
+| Backend | Model | Time per compliance run | Cost per compliance run |
+|---|---|---|---|
+| `heuristic` | none (regex) | 0.2–0.5 s | $0 |
+| `cloud` | `openai/gpt-4o-mini` via OpenRouter | 19–59 s (includes our ≥20 s spacing between requests for rate limits) | ~$0.0003–0.0008 (≈3.3k input + 0.4k output tokens) |
+| `cloud` | `deepseek-v4.1-flash-1017` via Jarvis Labs | 2.3–2.5 s | not reported by the provider; ≈3.8k input + 0.5k output tokens |
+| `local` | any vLLM/Ollama-served open-weight model | not measured | not measured |
+
+`level_bids` on three bids with gpt-4o-mini: ~62 s, ~$0.0009.
 
 ## Manufacturer-sheet development case
 
